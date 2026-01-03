@@ -58,5 +58,27 @@ if ($uv) {
 }
 ```
 
+一种很少见的情况，如果用户没有安装Winget，那么需要先安装才方便安装Git，[winget-install](https://github.com/asheroto/winget-install/tree/master#:~:text=%20winget-install)。
 
+```powershell
+# 检查当前是否安装git
+
+# 如果没有安装试着用 winget install --id Git.Git -e --source winget 进行安装
+```
+
+TODO
+
+```powershell
+# download git repo
+# https://github.com/ai-learning-assistant-dev/ai-learning-assistant-rtc-backend.git
+# 
+```
+
+TODO
+
+```powershell
+# 尝试对当前的路径下指定 uv sync --extra cpu
+
+# 尝试执行 uv run src/cli.py run-rtc
+```
 
