@@ -162,13 +162,15 @@ Tips：
 预期结果：
 
 ``` bash
-silero_vad.onnx: 100%|████████████████████████████████| 1.81M/1.81M [00:00<00:00, 16.5MB/s]
+[jieba]: DEBUG | 23:01:07 | Prefix dict has been built successfully.
+[TTS]: INFO | 23:01:14 | Model warmup completed
+silero_vad.onnx: 100%|███████████████████████| 1.81M/1.81M [00:00<00:00, 16.6MB/s]
 INFO:     Warming up VAD model.
 INFO:     VAD model warmed up.
-INFO:     Started server process [17948]
+INFO:     Started server process [19300]
 INFO:     Waiting for application startup.
-INFO:     Visit https://fastrtc.org/userguide/api/ for WebRTC or Websocket API docs.        
+INFO:     Visit https://fastrtc.org/userguide/api/ for WebRTC or Websocket API docs.
 INFO:     Application startup complete.
 INFO:     Uvicorn running on http://0.0.0.0:8989 (Press CTRL+C to quit)
-[httpx]: INFO | 11:07:18 | HTTP Request: GET https://api.gradio.app/pkg-version "HTTP/1.1 200 OK"
+[httpx]: INFO | 23:02:03 | HTTP Request: GET https://api.gradio.app/pkg-version "HTTP/1.1 200 OK"
 ```
