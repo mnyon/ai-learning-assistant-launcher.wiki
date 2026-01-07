@@ -1,19 +1,5 @@
 预期使用方法 `powershell -ExecutionPolicy Bypass .\deploy.ps1`
 
-预期结果：
-
-``` bash
-silero_vad.onnx: 100%|████████████████████████████████| 1.81M/1.81M [00:00<00:00, 16.5MB/s]
-INFO:     Warming up VAD model.
-INFO:     VAD model warmed up.
-INFO:     Started server process [17948]
-INFO:     Waiting for application startup.
-INFO:     Visit https://fastrtc.org/userguide/api/ for WebRTC or Websocket API docs.        
-INFO:     Application startup complete.
-INFO:     Uvicorn running on http://0.0.0.0:8989 (Press CTRL+C to quit)
-[httpx]: INFO | 11:07:18 | HTTP Request: GET https://api.gradio.app/pkg-version "HTTP/1.1 200 OK"
-```
-
 脚本说明：
 
 1. 无副作用，只依赖Powershell，不下载额外工具，不改动系统配置。
@@ -21,6 +7,35 @@ INFO:     Uvicorn running on http://0.0.0.0:8989 (Press CTRL+C to quit)
 
 ``` powershell
 # 预期使用方法 powershell -ExecutionPolicy Bypass .\deploy.ps1
+
+# 修复 pyproject.toml 中的 en-core-web-sm 下载地址
+function Update-SpacyModelUrl {
+    param(
+        [string]$TomlPath = "pyproject.toml",
+        [string]$NewUrl  = "https://ghfast.top/https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+    )
+
+    if (-not (Test-Path $TomlPath)) {
+        Write-Warning "Did not found $TomlPath,Skip URL edit"
+        return
+    }
+
+    # 读取全文
+    $content = Get-Content $TomlPath -Raw
+
+    # 正则替换：保留缩进与引号风格，只换 URL
+    $pattern = '(?m)(^\s*en-core-web-sm\s*=\s*\[\s*\{\s*url\s*=\s*)"[^"]*("\s*\}\s*\])'
+    $replace = "`${1}$($NewUrl -replace '\$','$$$$')`$2"
+
+    $newContent = $content -replace $pattern, $replace
+
+    if ($newContent -ne $content) {
+        Set-Content -Path $TomlPath -Value $newContent -NoNewline
+        Write-Host "UPdated en-core-web-sm download address → $NewUrl" -ForegroundColor Green
+    } else {
+        Write-Host "en-core-web-sm address did not need to edit" -ForegroundColor Gray
+    }
+}
 
 # 第一次检查 uv 是否存在
 $uv = Get-Command -Name uv -ErrorAction SilentlyContinue
@@ -55,7 +70,9 @@ $extractedDir = "ai-learning-assistant-rtc-backend-shiftonetothree_dev"
 if (Test-Path $extractedDir) {
     Write-Host "code is unziped..." -ForegroundColor Green
     Set-Location $extractedDir
-    Write-Host "running uv synv" -ForegroundColor Yellow
+    Write-Host "edit uv package download resouces" -ForegroundColor Yellow
+    Update-SpacyModelUrl
+    Write-Host "running uv sync" -ForegroundColor Yellow
     uv sync --extra cu128
     Write-Host "running flask service" -ForegroundColor Yellow
     uv run .\main.py
@@ -91,6 +108,8 @@ catch {
 # 进入解压后的目录并执行命令
 if (Test-Path $extractedDir) {
     Set-Location $extractedDir
+    Write-Host "edit uv package download resouces" -ForegroundColor Yellow
+    Update-SpacyModelUrl
     Write-Host "running uv synv" -ForegroundColor Yellow
     uv sync --extra cu128
     Write-Host "running flask service" -ForegroundColor Yellow
@@ -102,3 +121,16 @@ else {
 }
 ```
 
+预期结果：
+
+``` bash
+silero_vad.onnx: 100%|████████████████████████████████| 1.81M/1.81M [00:00<00:00, 16.5MB/s]
+INFO:     Warming up VAD model.
+INFO:     VAD model warmed up.
+INFO:     Started server process [17948]
+INFO:     Waiting for application startup.
+INFO:     Visit https://fastrtc.org/userguide/api/ for WebRTC or Websocket API docs.        
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8989 (Press CTRL+C to quit)
+[httpx]: INFO | 11:07:18 | HTTP Request: GET https://api.gradio.app/pkg-version "HTTP/1.1 200 OK"
+```
