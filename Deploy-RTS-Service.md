@@ -1,12 +1,32 @@
+
+
+
+
 预期使用方法 `powershell -ExecutionPolicy Bypass .\deploy.ps1`
 
 脚本说明：
 
 1. 无副作用，只依赖Powershell，不下载额外工具，不改动系统配置。
-2. 清理方法：删除该脚本并删除解压目录`ai-learning-assistant-rtc-backend-shiftonetothree_dev`。
+
+2. 清理缓存方法：下面共有两个位置清理后即恢复执行前原状。
+
+   1. 删除脚本同目录下`ai-learning-assistant-rtc-backend-shiftonetothree_dev`。
+
+   2. 执行UV之后项目会缓存模型的位置：
+
+   ```
+   C:\Users\YOUR\.cache\huggingface
+   C:\Users\YOUR\.cache\modelscope
+   ```
+
+   
 
 ``` powershell
 # 预期使用方法 powershell -ExecutionPolicy Bypass .\deploy.ps1
+
+# 设定Hugging Face国内镜像
+$env:HF_ENDPOINT = "https://hf-mirror.com"   # 国内镜像
+$env:HF_HUB_DISABLE_SYMLINKS = "1"           # Windows 下避免符号链接问题
 
 # 修复 pyproject.toml 中的 en-core-web-sm 下载地址
 function Update-SpacyModelUrl {
@@ -16,25 +36,33 @@ function Update-SpacyModelUrl {
     )
 
     if (-not (Test-Path $TomlPath)) {
-        Write-Warning "Did not found $TomlPath,Skip URL edit"
+        Write-Warning "Did not found $TomlPath, Skip URL edit"
         return
     }
 
-    # 读取全文
     $content = Get-Content $TomlPath -Raw
 
-    # 正则替换：保留缩进与引号风格，只换 URL
-    $pattern = '(?m)(^\s*en-core-web-sm\s*=\s*\[\s*\{\s*url\s*=\s*)"[^"]*("\s*\}\s*\])'
-    $replace = "`${1}$($NewUrl -replace '\$','$$$$')`$2"
-
-    $newContent = $content -replace $pattern, $replace
-
-    if ($newContent -ne $content) {
-        Set-Content -Path $TomlPath -Value $newContent -NoNewline
-        Write-Host "UPdated en-core-web-sm download address → $NewUrl" -ForegroundColor Green
-    } else {
-        Write-Host "en-core-web-sm address did not need to edit" -ForegroundColor Gray
+    # 用正则把整个 en-core-web-sm 数组抓出来（含任意缩进、换行、空格）
+    $pattern = '(?sm)(^\s*en-core-web-sm\s*=\s*\[.*?\n\s*\])'
+    $match   = [regex]::Match($content, $pattern)
+    if (-not $match.Success) {
+        Write-Host "en-core-web-sm block not found, no change made" -ForegroundColor Yellow
+        return
     }
+
+    $oldBlock = $match.Value
+    # 把里面 URL 部分替换成新地址（保留其余格式）
+    $newBlock = $oldBlock -replace '(https?://[^"\s]+)', $NewUrl
+
+    if ($oldBlock -ceq $newBlock) {
+        Write-Host "en-core-web-sm address already OK" -ForegroundColor Gray
+        return
+    }
+
+    # 写回文件
+    $newContent = $content.Replace($oldBlock, $newBlock)
+    Set-Content -Path $TomlPath -Value $newContent -NoNewline
+    Write-Host "Updated en-core-web-sm download address → $NewUrl" -ForegroundColor Green
 }
 
 # 第一次检查 uv 是否存在
@@ -71,6 +99,7 @@ if (Test-Path $extractedDir) {
     Write-Host "code is unziped..." -ForegroundColor Green
     Set-Location $extractedDir
     Write-Host "edit uv package download resouces" -ForegroundColor Yellow
+    # 修正需要国内源的包地址
     Update-SpacyModelUrl
     Write-Host "running uv sync" -ForegroundColor Yellow
     uv sync --extra cu128
@@ -120,6 +149,15 @@ else {
     exit 1
 }
 ```
+
+Tips：
+
+这个脚本具体做了什么？
+
+1. 设定Hugging Face的国内源作为临时环境，只对当前终端会话有效。
+2. 修改RTS服务Python代码中的`toml`文件，将依赖外国源的路径替换为可用国内源。
+
+
 
 预期结果：
 
